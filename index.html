@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Monopoly</title>
+<meta name="description" content="A live classroom board game about classical composers, rhythm, intervals and instruments, played on a Monopoly-style board with music symbols. The teacher rolls the die, moves seven team tokens, draws notation cards and reveals answers; everyone else watches the board, the current card and the scoreboard update live on their own screens.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#E7EEF2,#121a33);--ink:light-dark(#12204A,#EEF0F7);--panel:light-dark(#FFFFFF,#222a45);--soft:light-dark(#F3EFE7,#1b2239);--mute:light-dark(#5F6784,#A9B0C8);--navy:#1D2B5A;--rhy:#2F6CC0;--mel:#E9A23B;--har:#C93B3F;--acc:#6A44B4;--gold:#F2E14C}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.hd{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
+.ttl{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{background:var(--har);border-radius:12px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.live.off{background:#6b7290}
+.role{font-size:13px;opacity:.85;white-space:nowrap}
+.hb{margin-left:auto;display:flex;gap:6px}
+.hb button{height:30px;border:0;border-radius:15px;padding:0 12px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:700}
+@media(max-width:520px){.role{display:none}.ttl{font-size:15px}.hb button{padding:0 9px;font-size:13px}}
+</style>
+<header class="hd">
+  <span class="ttl">Music Monopoly · 音樂大富翁</span>
+  <span class="live off" id="live">● connecting</span>
+  <span class="role" id="role"></span>
+  <span class="hb"><button id="bRules">Rules</button><button id="bSyms">Symbols</button></span>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;max-width:1700px;margin:0 auto}
+@media (min-aspect-ratio:1/1) and (min-width:620px){main{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);align-items:start}}
+.bw{position:relative;width:100%;aspect-ratio:1231/864;container-type:inline-size;max-height:calc(100vh - 72px);margin:0 auto}
+@media (min-aspect-ratio:1/1) and (min-width:620px){.bw{width:min(100%,calc((100vh - 72px)*1231/864))}}
+.bw img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.sq{position:absolute;border:0;background:transparent;padding:0;border-radius:3px}
+.sq:hover{background:rgba(255,210,63,.18)}
+.tok{position:absolute;width:3.5%;aspect-ratio:1;border-radius:50%;border:.3cqw solid #fff;box-shadow:0 .2cqw .6cqw rgba(0,0,0,.5);color:#fff;font-weight:800;font-size:1.75cqw;display:grid;place-items:center;transform:translate(-50%,-50%);transition:left .45s,top .45s;pointer-events:none;z-index:2}
+.tok.on{outline:.45cqw solid var(--gold);outline-offset:.2cqw;z-index:3}
+.tok.done{opacity:.5}
+.tok.sm{width:2.7%;font-size:1.35cqw}
+.ctr{position:absolute;inset:auto 0 0 0}
+</style>
+<style>
+#start{max-width:640px;margin:40px auto;padding:0 16px;text-align:center}
+#start img{width:100%;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+#start h1{font-size:34px;line-height:1.1;margin:22px 0 8px}
+#start p{color:var(--mute);margin:0 0 18px}
+.join{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}
+.join .qr{background:#fff;border-radius:8px;padding:6px;cursor:zoom-in}
+.join .qr svg,.join .qr img{width:100%;height:auto;display:block}
+.join .code{font-size:28px;font-weight:800;letter-spacing:.12em}
+.join .url{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.bigqr{background:#fff;padding:16px;border-radius:12px}
+.bigqr svg,.bigqr img{width:100%;height:auto;display:block}
+</style>
+<section id="start" hidden>
+  <img src="img/board.jpg" alt="Music Monopoly game board">
+  <h1>Music Monopoly · 音樂大富翁</h1>
+  <p>Start a game on the teacher’s computer. Students scan the QR code to watch the board live on their phones.</p>
+  <button class="b y" id="bStart" style="font-size:18px;padding:0 26px">Start a new game (teacher)</button>
+  <p class="note" id="startNote" style="margin-top:16px"></p>
+</section>
+<main id="game" hidden>
+<section aria-label="Game board"><div class="bw" id="bw"><img src="img/board.jpg" alt="Music Monopoly game board"></div></section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:10px}
+.pn{background:var(--panel);border-radius:14px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.turn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lab{font-size:13px;font-weight:700;color:var(--mute)}
+.who{font-size:26px;font-weight:800;line-height:1.1}
+.die{width:56px;height:56px;border-radius:12px;background:#fff;border:3px solid var(--navy);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;flex:none}
+.die i{width:10px;height:10px;border-radius:50%;background:var(--navy);place-self:center;visibility:hidden}
+.die i.p{visibility:visible}
+.die.roll{animation:sh .5s}
+@keyframes sh{25%{transform:rotate(-14deg)}50%{transform:rotate(12deg)}75%{transform:rotate(-6deg)}}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.b{border:0;border-radius:22px;min-height:44px;padding:0 16px;font-weight:700;font-size:16px;background:var(--navy);color:#fff}
+:root:not([data-theme=light]) .b.n{background:#3b4a86}
+.b.y{background:var(--mel);color:#12204A}.b.r{background:var(--har)}.b.g{background:light-dark(#E6E1D6,#3a4262);color:var(--ink)}.b.s{min-height:36px;font-size:14px;padding:0 12px}
+.b:disabled{opacity:.4;cursor:default}
+.msg{font-size:16px}
+.msg .fx{color:var(--har);font-weight:700}
+.nums{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nums button{width:40px;min-height:40px;border-radius:10px;border:2px solid var(--navy);background:#fff;color:#12204A;font-weight:800;font-size:17px}
+</style>
+<section class="side" id="side">
+  <div class="pn turn">
+    <div><div class="lab">NOW PLAYING</div><div class="who" id="who">Group 1</div></div>
+    <div class="die" id="die" aria-label="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ctl host" hidden>
+      <button class="b y" id="bRoll">Roll</button>
+      <button class="b g s" id="bManual">Enter number</button>
+    </div>
+  </div>
+  <div class="pn nums host" id="numRow" hidden><span class="lab">Physical die:</span></div>
+  <div class="pn msg" id="msg" aria-live="polite">Waiting for the teacher to start…</div>
+
+<style>
+.card{background:#fff;color:#12204A;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-top:8px solid var(--dc,#2F6CC0)}
+.ch{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:800;color:var(--dc)}
+.cq{font-size:22px;font-weight:800;margin:6px 0 10px;line-height:1.25}
+.ci{width:100%;display:block;border-radius:6px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;align-items:center}
+.ts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.song{background:#EAF2FB;border-radius:10px;padding:10px 12px;font-size:20px;font-weight:800}
+.song span{display:block;font-size:15px;font-weight:400;color:#5F6784}
+.op{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.op div{display:flex;gap:8px;align-items:center;font-size:17px}
+.op b{width:32px;height:32px;flex:none;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center}
+.ans{margin-top:12px;background:#FFF4DC;border-radius:10px;padding:10px 14px}
+.ans .a1{font-size:22px;font-weight:800}
+.ans .a2{font-size:15px;color:#5F6784}
+.ans.hid{background:#F1EEE8}
+.ans.peek .a1,.ans.peek .a2{opacity:.55}
+.ans .tag{font-size:12px;font-weight:700;color:#8a6a2a;margin-bottom:2px}
+.act{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center}
+.act img{width:96px}
+.act ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.ab{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.ab .b{flex:1 1 auto}
+.empty{color:var(--mute);font-size:15px}
+</style>
+  <div id="cardBox"><div class="pn empty">No card yet. Cards appear here when a team lands on a composer, card or action square.</div></div>
+
+<style>
+.sb{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:6px}
+.sc{border-radius:10px;padding:6px 4px 7px;text-align:center;color:#fff;position:relative}
+.sc.on{box-shadow:0 0 0 3px var(--gold)}
+.sc b{display:block;font-size:13px}
+.sc .v{font-size:26px;font-weight:800;line-height:1.1}
+.sc .fx{font-size:11px;background:rgba(255,255,255,.3);border-radius:8px;margin:2px 4px 0;padding:1px 0}
+.pm{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.pm button{border:0;background:rgba(255,255,255,.92);color:#12204A;border-radius:6px;width:30px;height:28px;font-weight:800;font-size:16px;padding:0}
+</style>
+  <div class="pn">
+    <div class="lab" style="margin-bottom:8px" id="sbLab">TEAMS</div>
+    <div class="sb" id="sb"></div>
+  </div>
+
+<style>
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute)}
+</style>
+  <div class="pn host" hidden>
+    <div class="lab" style="margin-bottom:8px">STUDENTS JOIN HERE</div>
+    <div class="join"><div class="qr" id="qr" title="Show a big QR code"></div>
+      <div><div class="lab">ROOM</div><div class="code" id="roomCode"></div><div class="url" id="joinUrl"></div>
+      <div class="tools" style="margin-top:8px"><button class="b g s" id="bCopy">Copy student link</button><button class="b g s" id="bBigQR">Big QR code</button><button class="b g s" id="bTeach">Teacher link…</button></div></div></div>
+  </div>
+  <div class="pn host" hidden>
+    <div class="lab" style="margin-bottom:8px">TEACHER TOOLS</div>
+    <div class="tools">
+      <button class="b g s" id="bBack">◀ Move back 1</button>
+      <button class="b g s" id="bFwd">Move forward 1 ▶</button>
+      <button class="b g s" id="bSkipT">Skip to next team</button>
+      <button class="b g s" id="bUndo">Undo</button>
+      <button class="b r s" id="bNew">New game…</button>
+    </div>
+    <p class="note" style="margin:8px 0 0">Tip: tap any square on the board to move the current team there. Students see the board, cards and team status live, but none of these buttons.</p>
+  </div>
+  <p class="note" id="foot" style="margin:0 4px"></p>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;max-width:min(760px,94vw);width:100%;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(10,15,35,.55)}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--navy);color:#fff}
+.dh h2{margin:0;font-size:22px}
+.dh button{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:18px;height:36px;padding:0 14px;font-weight:700}
+.db{padding:16px 18px;max-height:72vh;overflow:auto}
+.rl{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.rl li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
+.rl .n{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px}
+.rl strong{font-size:19px;display:block}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.sy{background:var(--soft);border-radius:12px;padding:10px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center}
+.sy .gl{width:56px;height:56px;background:#fff;border-radius:10px;display:grid;place-items:center;font:italic 700 18px Georgia,serif;color:#12204A}
+.sy .gl img{max-width:42px;max-height:44px}
+.sy strong{display:block;font-size:16px}
+.sy span{font-size:14px;color:var(--mute)}
+.sy em{display:block;font-style:normal;font-size:14px;font-weight:700;color:var(--har)}
+.ng{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px}
+.ng button{width:48px;height:48px;border-radius:12px;border:2px solid var(--navy);background:#fff;color:#12204A;font-weight:800;font-size:18px}
+.ng button.on{background:var(--navy);color:#fff}
+</style>
+<dialog id="dlg"><div class="dh"><h2 id="dT"></h2><button id="dX">Close</button></div><div class="db" id="dB"></div></dialog>
+
+<style>
+.comp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:center}
+.comp img{width:100%;max-height:300px;object-fit:contain;border-radius:8px}
+.works{margin:8px 0 0;padding-left:22px;font-size:15px}
+.works li{margin:3px 0}
+.works a{color:#B4372F;font-weight:700;white-space:nowrap}
+.ci.instrument{max-height:320px;object-fit:contain}
+.ci.interval{max-height:300px;object-fit:contain}
+.sc .v{font-size:22px}
+.sc .fx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<script src="vendor/mqtt.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script id="cards" type="application/json">{"composer": [{"name": "Bach", "img": "composer_bach.jpg", "works": ["Brandenburg Concerto No. 1 in F major – III. Allegro", "Violin Sonata No. 2 in A minor – II. Fugue", "Orchestral Suite No. 3 in D major – II. Air (“Air on the G String”)", "The Well-Tempered Clavier, Book I – No. 1: Prelude and Fugue in C major", "Cello Suite No. 1 in G major – I. Prelude"]}, {"name": "Handel", "img": "composer_handel.jpg", "works": ["Water Music", "The Harmonious Blacksmith (Piano Suite in E major)", "Rinaldo, HWV 7, Act II: “Lascia ch’io pianga”", "Messiah, HWV 56: “Hallelujah” Chorus"]}, {"name": "Beethoven", "img": "composer_beethoven.jpg", "works": ["Symphony No. 7 in A major, Op. 92 – III. Presto", "Bagatelle in A minor, “Für Elise”", "Symphony No. 6 in F major, Op. 68, “Pastoral” – I.", "Piano Sonata No. 14 in C-sharp minor, “Moonlight” – I.", "Symphony No. 5, “Fate” – I."]}, {"name": "Schubert", "img": "composer_schubert.jpg", "works": ["Piano Quintet in A major, “Trout,” Op. 114 (D. 667)", "Marche militaire No. 1 in D major, D. 733", "Serenade, D. 957 “Ständchen”", "Wiegenlied (Lullaby), D. 498", "Heidenröslein (Wild Rose)"]}, {"name": "Mozart", "img": "composer_mozart.jpg", "works": ["Piano Sonata No. 11 in A major – III. Rondo alla turca (Turkish March)", "Symphony No. 40 in G minor, K. 550 – I.", "Sonata for Two Pianos in D major", "Serenade No. 13 in G major, K. 525 “Eine kleine Nachtmusik” – I. Allegro"]}, {"name": "Debussy", "img": "composer_debussy.jpg", "works": ["Préludes, Book I, No. 8: “The Girl with the Flaxen Hair”", "Arabesque No. 1, L. 66", "Golliwogg’s Cakewalk", "Rêverie"]}, {"name": "Berlioz", "img": "composer_berlioz.jpg", "works": ["Symphonie fantastique – IV. March to the Scaffold", "Symphonie fantastique – V. Dream of a Witches’ Sabbath", "Les nuits d’été: “Le spectre de la rose”"]}, {"name": "Stravinsky", "img": "composer_stravinsky.jpg", "works": ["Petrushka, Part I: Russian Dance", "The Firebird – Infernal Dance of King Kashchei", "The Rite of Spring – I. Adoration of the Earth"]}], "rhythm": [{"img": "rhythm1.jpg"}, {"img": "rhythm2.jpg"}, {"img": "rhythm3.jpg"}, {"img": "rhythm4.jpg"}, {"img": "rhythm5.jpg"}, {"img": "rhythm6.jpg"}, {"img": "rhythm7.jpg"}, {"img": "rhythm8.jpg"}, {"img": "rhythm9.jpg"}, {"img": "rhythm10.jpg"}, {"img": "rhythm11.jpg"}, {"img": "rhythm12.jpg"}, {"img": "rhythm13.jpg"}, {"img": "rhythm14.jpg"}, {"img": "rhythm15.jpg"}], "quiz": [{"q": "Which letter is the bass clef derived from?", "opts": ["G", "F", "C", "A"], "ans": "B"}, {"q": "Who sang the classic \"Amazing Grace\" at the opening of the 2009 Kaohsiung World Games?", "opts": ["Hayley", "Rihanna", "Avril Lavigne", "Britney Spears"], "ans": "A"}, {"q": "The solmization syllables we use today originally came from which hymn?", "opts": ["Hymn to St. John", "Hymn to St. Mark", "Hymn to St. Peter", "Hymn to Mary"], "ans": "A"}, {"q": "What does \"D.C.\" on a score tell the performer to do?", "opts": ["Back to the start", "Back to the sign", "Slow down", "Pause"], "ans": "A"}, {"q": "Who wrote twenty notes on the left hand to aid teaching and is known as the father of musical notation?", "opts": ["Debussy", "Mahler", "Schumann", "Guido d'Arezzo"], "ans": "D"}, {"q": "The Water Music suite was composed by Handel for King George I to be performed on which river?", "opts": ["Thames", "Trent", "Rhine", "Severn"], "ans": "A"}, {"q": "Which instrument, being loud and piercing with few solo passages compared to other sections, is placed at the very back of the orchestra?", "opts": ["Violin", "Double bass", "Gong", "French horn"], "ans": "C"}, {"q": "Which composer, together with Beethoven and Mozart, is known as the Viennese trio of symphonic masters?", "opts": ["Vivaldi", "Tchaikovsky", "Haydn", "Bach"], "ans": "C"}, {"q": "Which opera blends Italian opera with German folk styles and set the model for German-language opera?", "opts": ["Carmen", "The Magic Flute", "Der Freischütz", "Turandot"], "ans": "B"}, {"q": "Which art form began in 16th-century Italy, combining song with drama, stage design, costumes, lighting, and dance?", "opts": ["Musical", "Peking opera", "Opera", "Symphony"], "ans": "C"}, {"q": "Which work depicts ancient pagan rituals with dissonant harmonies and strange tones, caused an uproar at its French premiere, and is a classic of 20th-century modern music?", "opts": ["4′33″", "Die Moldau", "The Erlking", "The Rite of Spring"], "ans": "D"}, {"q": "Which composer developed the \"twelve-tone technique\" in an effort to find a systematic theory for atonal music?", "opts": ["Schoenberg", "Ravel", "Debussy", "Bartók"], "ans": "A"}, {"q": "Which statement is correct?", "opts": ["Aleatoric: Debussy", "Romantic: Bach", "Atonal: Webern", "Neoclassicism: Kagel"], "ans": "C"}, {"q": "Which of the following is NOT a percussion instrument?", "opts": ["Timpani", "Piano", "Xylophone", "Tubular bells"], "ans": "B"}, {"q": "The \"Millet Harvest Prayer Song\" belongs to which Indigenous people?", "opts": ["Saisiyat", "Bunun", "Amis", "Puyuma"], "ans": "B"}, {"q": "In Nanguan music, which type has lyrics but is performed purely instrumentally?", "opts": ["Zhi (Zhitao)", "Qu (Sanqu)", "Pu (Taoqu)", "All of the above"], "ans": "A"}, {"q": "Gamelan has two styles: Javanese (slower, solemn) and a lighter one. Which island is the lighter style from?", "opts": ["Bali", "Sumatra", "Maldives", "Komodo Island"], "ans": "A"}, {"q": "Dancers keep the upper body still and rely on lower-body stomping and tapping. Which famous dance is this?", "opts": ["Tango", "Belly dance", "Irish step dance", "None of the above"], "ans": "C"}, {"q": "Which composer scored films such as Star Wars, Jurassic Park, and Jaws?", "opts": ["James Horner", "Hans Zimmer", "John Williams", "Ennio Morricone"], "ans": "C"}], "interval": [{"img": "interval1.jpg", "ans": "Unison", "ans2": "C – C · same note"}, {"img": "interval2.jpg", "ans": "Perfect 4th", "ans2": "C – F · 5 half steps"}, {"img": "interval3.jpg", "ans": "Perfect 5th", "ans2": "C – G · 7 half steps"}, {"img": "interval4.jpg", "ans": "Octave", "ans2": "C – C · 12 half steps"}, {"img": "interval5.jpg", "ans": "Major 2nd", "ans2": "C – D · 2 half steps"}, {"img": "interval6.jpg", "ans": "Major 3rd", "ans2": "C – E · 4 half steps"}, {"img": "interval7.jpg", "ans": "Major 6th", "ans2": "C – A · 9 half steps"}, {"img": "interval8.jpg", "ans": "Major 7th", "ans2": "C – B · 11 half steps"}, {"img": "interval9.jpg", "ans": "Minor 2nd", "ans2": "E – F · 1 half step"}, {"img": "interval10.jpg", "ans": "Minor 3rd", "ans2": "E – G · 3 half steps"}, {"img": "interval11.jpg", "ans": "Minor 6th", "ans2": "E – C · 8 half steps"}, {"img": "interval12.jpg", "ans": "Minor 7th", "ans2": "E – D · 10 half steps"}], "instrument": [{"img": "instrument1.png", "ans": "Classical guitar"}, {"img": "instrument2.png", "ans": "Harp"}, {"img": "instrument3.png", "ans": "Violin"}, {"img": "instrument4.png", "ans": "Viola"}, {"img": "instrument5.png", "ans": "Cello"}, {"img": "instrument6.png", "ans": "Double bass"}, {"img": "instrument7.png", "ans": "Piano"}, {"img": "instrument8.png", "ans": "Pipe organ"}, {"img": "instrument9.png", "ans": "Trumpet"}, {"img": "instrument10.png", "ans": "French horn"}, {"img": "instrument11.png", "ans": "Tuba"}, {"img": "instrument12.png", "ans": "Trombone"}, {"img": "instrument13.png", "ans": "Flute"}, {"img": "instrument14.png", "ans": "Clarinet"}, {"img": "instrument15.png", "ans": "Saxophone"}, {"img": "instrument16.png", "ans": "Oboe"}, {"img": "instrument17.png", "ans": "English horn"}, {"img": "instrument18.png", "ans": "Bassoon"}, {"img": "instrument19.png", "ans": "Timpani"}, {"img": "instrument20.png", "ans": "Tubular bells"}, {"img": "instrument21.png", "ans": "Vibraphone"}, {"img": "instrument22.png", "ans": "Xylophone"}, {"img": "instrument23.png", "ans": "Drum kit"}, {"img": "instrument24.png", "ans": "Marimba"}, {"img": "instrument25.png", "ans": "Castanets"}, {"img": "instrument26.png", "ans": "Guiro"}, {"img": "instrument27.png", "ans": "Sleigh bells"}, {"img": "instrument28.png", "ans": "Wind chimes"}, {"img": "instrument29.png", "ans": "Claves"}]}</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CARDS=JSON.parse($('cards').textContent);
+
+// ---------- board geometry (fractions of the board picture) ----------
+const XS=[0,.1235,.21,.292,.376,.4605,.543,.628,.712,.795,.88,1],YS=[.032,.206,.324,.443,.564,.681,.799,.967];
+const SQ=[ // path order: START, along the bottom, up the right side, along the top, down the left side
+ [0,6,'start'],[1,6,'p:Bach'],[2,6,'c:rhythm'],[3,6,'segno'],[4,6,'repstart'],[5,6,'p:Handel'],[6,6,'a:conduct'],[7,6,'tocoda'],[8,6,'accel'],[9,6,'p:Stravinsky'],[10,6,'a:school'],
+ [10,5,'rit'],[10,4,'a:conduct'],[10,3,'p:Debussy'],[10,2,'repend'],[10,1,'c:quiz'],
+ [10,0,'dc'],[9,0,'p:Mozart'],[8,0,'c:interval'],[7,0,'coda'],[6,0,'a:accompany'],[5,0,'p:Schubert'],[4,0,'atempo'],[3,0,'c:instrument'],[2,0,'ds'],[1,0,'a:nextline'],[0,0,'fine'],
+ [0,1,'a:choose'],[0,2,'p:Berlioz'],[0,3,'a:conduct'],[0,4,'fermata'],[0,5,'p:Beethoven']];
+const N=SQ.length,SEGNO=3,REPSTART=4,CODA=19,ATEMPO=22,FINE=26;
+const cell=i=>{const [c,r]=SQ[i];return {x:XS[c],y:YS[r],w:XS[c+1]-XS[c],h:YS[r+1]-YS[r]}};
+
+const DECK={composer:['Composer','#8A4B2A'],rhythm:['Rhythm Cards','#3D2C8D'],quiz:['Quiz Cards','#E0403C'],
+ interval:['Interval Cards','#E8902A'],instrument:['Instrument Cards','#2E9A57']};
+const TASK={rhythm:'Tap out this rhythm together!',interval:'Sing or play this interval. Can you name it?',instrument:'Name this instrument!'};
+const ACT={school:['SING THE SCHOOL SONG','img/act32.png','Your team sings the school song!'],
+ nextline:['SING THE NEXT LINE','img/act33.png','The teacher or a classmate sings a cue. Sing the next line correctly!'],
+ choose:['CHOOSE & SING','img/act34.png','Choose a song and sing it together!'],
+ accompany:['ACCOMPANY','img/act35.png','Your team picks one action, and the whole class does it together.'],
+ conduct:['CONDUCT','img/act36.png','Give everyone in the class one task to do.']};
+const SYM=[ // key, glyph (img or text), name, meaning, board rule
+ ['ds','D.S.','Dal Segno','Go back to the Segno sign and play again.','Land on D.S. → go back to Segno.'],
+ ['coda','img/g6.png','To Coda / Coda','Jump to the ending section, marked ⊕.','Land on To Coda → jump to the Coda. Land on or jump to the Coda before you can finish.'],
+ ['repeat','img/g5.png','Repeat signs','Play the music between |: and :| twice.','Land on :| → go back to |:'],
+ ['accel','accel.','Accelerando','Gradually faster.','Dice × 2 until you pass a tempo.'],
+ ['rit','rit.','Ritardando','Gradually slower.','Dice ÷ 2 (round up) until you pass a tempo.'],
+ ['atempo','a tempo','A tempo','Back to the original speed.','Pass or land here: your dice go back to normal.'],
+ ['dc','D.C.','Da Capo','Go back to the beginning.','Go back to START.'],
+ ['fermata','img/g7.png','Fermata','Hold the note or rest longer.','Frozen until every other team has passed START.'],
+ ['fine','Fine','Fine','“The end.”','After the Coda, land on or pass Fine to finish!']];
+const SYMK=Object.fromEntries(SYM.map(s=>[s[0],s]));
+SYMK.segno=['segno','Segno','Segno','The sign that D.S. jumps back to.','A resting place: nothing happens.'];
+SYMK.repstart=['repstart','img/g4.png','Repeat start |:','Where a repeat begins.','A resting place: nothing happens.'];
+SYMK.repend=['repend','img/g5.png','Repeat end :|','Go back to |: and play again.','Go back to the |: square.'];
+SYMK.tocoda=['tocoda','To ⊕','To Coda','Jump to the Coda.','Jump straight to the Coda square.'];
+SYMK.start=['start','𝄞','START','Every team starts here, on the treble clef.','Passing START helps free Fermata teams.'];
+const COL=['#6A44B4','#E06C1F','#2F6CC0','#1E9E6A','#C93B3F','#C99A0E','#2B2F45','#178C9A'];
+const ORD=n=>n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
+const compIdx=n=>CARDS.composer.findIndex(c=>c.name===n);
+
+// ---------- state ----------
+const fresh=n=>({v:1,n,groups:Array.from({length:n},()=>({pos:0,tempo:1,wait:[],coda:false,done:false,place:0})),finished:0,turn:0,die:0,rolling:0,card:null,action:null,msg:'New game. Group 1, roll the die!',used:{},seq:0});
+let S=fresh(7), isHost=false, hist=[];
+const frozen=g=>g.wait&&g.wait.length>0;
+
+// ---------- board render ----------
+const bw=$('bw');
+SQ.forEach((s,i)=>{const c=cell(i),b=document.createElement('button');b.className='sq';
+ b.style.cssText=`left:${c.x*100}%;top:${c.y*100}%;width:${c.w*100}%;height:${c.h*100}%`;
+ b.setAttribute('aria-label','Square '+i);b.onclick=()=>squareInfo(i);bw.appendChild(b)});
+const toks=[];
+function drawTokens(){
+ while(toks.length>S.n)toks.pop().remove();
+ while(toks.length<S.n){const t=document.createElement('div');t.className='tok';bw.appendChild(t);toks.push(t)}
+ const by={};S.groups.forEach((g,k)=>(by[g.pos]=by[g.pos]||[]).push(k));
+ S.groups.forEach((g,k)=>{const t=toks[k],c=cell(g.pos),grp=by[g.pos],j=grp.indexOf(k),m=grp.length;
+  const cols=Math.min(m,m>4?4:m),rows=Math.ceil(m/cols),cx=j%cols,cy=Math.floor(j/cols);
+  const x=c.x+c.w*(cx+1)/(cols+1),y=c.y+c.h*(rows===1?.55:(cy+1)/(rows+1));
+  t.style.left=x*100+'%';t.style.top=y*100+'%';t.style.background=COL[k];t.textContent=k+1;
+  t.classList.toggle('on',k===S.turn);t.classList.toggle('sm',m>4);t.classList.toggle('done',g.done)})
+}
+
+// ---------- side render ----------
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+let lastRoll=0;
+function drawDie(){[...$('die').children].forEach((p,i)=>p.classList.toggle('p',(PIPS[S.die]||[]).includes(i)));
+ if(S.rolling!==lastRoll){lastRoll=S.rolling;const d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll')}}
+const hostBtns=(reveal,redraw)=>isHost?`<div class="ab">${reveal?`<button class="b y" data-a="reveal">Reveal answer</button>`:''}<button class="b n" data-a="ok">Done ✓</button><button class="b r" data-a="miss">Missed → back to START</button>${redraw?`<button class="b g s" data-a="redraw">Another card</button>`:''}</div>`:'';
+function ansBox(a1,a2,revealed,extra=''){
+ if(revealed)return `<div class="ans"><div class="tag">ANSWER</div><div class="a1">${esc(a1)}</div>${a2?`<div class="a2">${esc(a2)}</div>`:''}${extra}</div>`;
+ if(isHost)return `<div class="ans hid peek"><div class="tag">ANSWER · hidden on students' screens</div><div class="a1">${esc(a1)}</div>${a2?`<div class="a2">${esc(a2)}</div>`:''}${extra}</div>`;
+ return `<div class="ans hid"><div class="tag">ANSWER</div><div class="a2">Waiting for the teacher…</div></div>`}
+function cardHTML(){
+ if(S.action){const a=ACT[S.action];return `<div class="card" style="--dc:#E0403C"><div class="ch"><span>ACTION SQUARE</span><span>Group ${S.turn+1}</span></div>
+  <div class="cq">${esc(a[0])}</div><div class="act"><img src="${a[1]}" alt=""><div style="font-size:19px;font-weight:700">${esc(a[2])}</div></div>${hostBtns(false,false)}</div>`}
+ if(!S.card)return `<div class="pn empty">No card yet. Cards appear here when a team lands on a composer, card or action square.</div>`;
+ const {deck,i,revealed}=S.card,c=CARDS[deck]?.[i];if(!c)return '';
+ const [dn,dc]=DECK[deck];let body='',ans='',head=`${esc(dn.toUpperCase())} · No. ${i+1}`;
+ if(deck==='composer'){head='COMPOSER SQUARE';
+  body=`<div class="comp"><img src="img/${c.img}" alt="Portrait of a composer"><div class="cq">Name one of my works<br><span style="font-weight:400;font-size:18px">— or —</span><br>Guess who I am!</div></div>`;
+  const works=`<ol class="works">${c.works.map(w=>`<li>${esc(w)} <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.name+' '+w)}" target="_blank" rel="noopener">Listen ↗</a></li>`).join('')}</ol>`;
+  ans=ansBox(c.name,'',revealed,works)}
+ else if(deck==='quiz'){body=`<div class="cq">${esc(c.q)}</div><div class="op">${c.opts.map((o,k)=>`<div><b>${'ABCD'[k]}</b>${esc(o)}</div>`).join('')}</div>`;
+  ans=ansBox(`( ${c.ans} )  ${c.opts['ABCD'.indexOf(c.ans)]}`,'',revealed)}
+ else{body=`<div class="cq">${esc(TASK[deck])}</div><img class="ci ${deck}" src="img/${c.img}" alt="${esc(dn)} picture">`;
+  if(deck!=='rhythm')ans=ansBox(c.ans,c.ans2||'',revealed)}
+ return `<div class="card" style="--dc:${dc}"><div class="ch"><span>${head}</span><span>Group ${S.turn+1}</span></div>${body}${ans}${hostBtns(deck!=='rhythm'&&!revealed,deck!=='composer')}</div>`}
+function drawSide(){
+ const g=S.groups[S.turn];
+ $('who').textContent='Group '+(S.turn+1);$('who').style.color=COL[S.turn];
+ $('msg').textContent=S.msg||'';
+ $('cardBox').innerHTML=cardHTML();
+ $('sb').innerHTML=S.groups.map((g,k)=>{const f=[g.tempo===2&&'accel.',g.tempo===.5&&'rit.',frozen(g)&&'freeze',g.coda&&!g.done&&'⊕ Coda ✓'].filter(Boolean).join(' · ');
+  return `<div class="sc${k===S.turn?' on':''}" style="background:${COL[k]}"><b>Group ${k+1}</b><div class="v">${g.done?ORD(g.place):'–'}</div><div class="fx">${g.done?'FINISHED':esc(f||nm(g.pos))}</div></div>`}).join('');
+ const busy=!!(S.card||S.action);
+ $('bRoll').disabled=busy;$('bManual').disabled=busy;
+ [...$('numRow').querySelectorAll('button')].forEach(b=>b.disabled=busy);
+ $('bUndo').disabled=!hist.length;
+}
+function render(){drawTokens();drawDie();drawSide()}
+
+// ---------- game logic (host only) ----------
+const nm=i=>{const k=SQ[i][2];if(k.startsWith('c:'))return DECK[k.slice(2)][0].replace(' Cards',' card');if(k.startsWith('a:'))return ACT[k.slice(2)][0];if(k.startsWith('p:'))return 'Composer';return (SYMK[k]||[0,0,k])[2]};
+function nextTurn(){S.card=null;S.action=null;
+ if(S.groups.every(g=>g.done)){S.msg='Every team has finished! Well played.';return}
+ let t=S.turn;for(let k=0;k<S.n;k++){t=(t+1)%S.n;if(!S.groups[t].done)break}S.turn=t}
+function passStart(k){S.groups.forEach((o,j)=>{if(j!==k&&o.wait)o.wait=o.wait.filter(x=>x!==k)})}
+function finish(k){const g=S.groups[k];g.done=true;g.pos=FINE;S.finished=(S.finished||0)+1;g.place=S.finished;
+ S.groups.forEach(o=>{if(o.wait)o.wait=o.wait.filter(x=>x!==k)})}
+function stepTo(k,steps){const g=S.groups[k];
+ for(let s=0;s<steps;s++){g.pos=(g.pos+1)%N;if(g.pos===0)passStart(k);
+  if(g.pos===ATEMPO&&g.tempo!==1)g.tempo=1;
+  if(g.coda&&g.pos===FINE){finish(k);return 'finish'}}
+ return ''}
+function draw(deck){const n=CARDS[deck].length,u=S.used[deck]=(S.used[deck]||[]);if(u.length>=n)u.length=0;
+ const free=[...Array(n).keys()].filter(i=>!u.includes(i)),i=free[Math.floor(Math.random()*free.length)];u.push(i);S.card={deck,i,revealed:false}}
+function land(k,log){const g=S.groups[k],key=SQ[g.pos][2];
+ if(key.startsWith('c:')){draw(key.slice(2));return}
+ if(key.startsWith('a:')){S.action=key.slice(2);return}
+ if(key.startsWith('p:')){S.card={deck:'composer',i:compIdx(key.slice(2)),revealed:false};return}
+ switch(key){
+  case 'tocoda':g.pos=CODA;g.coda=true;log.push('jump to the Coda. Now head for Fine!');return;
+  case 'coda':g.coda=true;log.push('now head for Fine!');return;
+  case 'repend':g.pos=REPSTART;log.push('back to |:');return;
+  case 'ds':g.pos=SEGNO;log.push('back to Segno');return;
+  case 'dc':g.pos=0;passStart(k);log.push('back to START');return;
+  case 'accel':g.tempo=2;log.push('dice × 2 until a tempo');return;
+  case 'rit':g.tempo=.5;log.push('dice ÷ 2 until a tempo');return;
+  case 'atempo':g.tempo=1;log.push('dice back to normal');return;
+  case 'fermata':g.wait=S.groups.map((o,j)=>j).filter(j=>j!==k&&!S.groups[j].done);log.push('frozen until every other team passes START');return;
+  case 'fine':log.push('reach the Coda first, then come back to finish');return;
+  default:return}}
+function play(n){const k=S.turn,g=S.groups[k];S.die=n;S.rolling++;
+ if(frozen(g)){S.msg=`Group ${k+1} is frozen by the Fermata (${g.wait.length} team${g.wait.length>1?'s':''} still to pass START). Next team!`;nextTurn();return}
+ const steps=g.tempo===2?n*2:g.tempo===.5?Math.ceil(n/2):n;
+ const log=[];const r=stepTo(k,steps),landed=nm(g.pos);
+ if(r==='finish')log.push(`FINISHED in ${ORD(g.place)} place!`);else land(k,log);
+ S.msg=`Group ${k+1} rolled ${n}${steps!==n?` → ${steps} steps`:''} → ${landed}${log.length?': '+log.join(', '):''}`;S.msg+=/[!.]$/.test(S.msg)?'':'.';
+ if(!S.card&&!S.action)nextTurn()}
+
+// ---------- sync (MQTT broker, host messages signed with ECDSA) ----------
+const TB=new URLSearchParams(location.search).get('broker'),BROKER=TB&&/^ws:\/\/localhost:\d+$/.test(TB)?TB:'wss://broker.hivemq.com:8884/mqtt', TOPIC=r=>'ntnu-music-monopoly-classic/v1/'+r;
+const b64u={enc:buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+ dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const ALG={name:'ECDSA',namedCurve:'P-256'},SIG={name:'ECDSA',hash:'SHA-256'};
+let room='',pkStr='',pubKey=null,privKey=null,client=null,seqTop=0,writing=false,pend=false;
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+async function push(){seqTop=Math.max(seqTop,S.seq)+1;S.seq=seqTop;render();
+ store.set('mmc-state-'+room,JSON.stringify(S));
+ if(!client||!privKey)return; if(writing){pend=true;return}
+ writing=true;
+ try{const s=JSON.stringify(S),sig=b64u.enc(await crypto.subtle.sign(SIG,privKey,new TextEncoder().encode(s)));
+  await client.publishAsync(TOPIC(room),JSON.stringify({s,sig}),{qos:1,retain:true})}
+ catch(e){$('foot').textContent='Could not send the last move to students: '+(e?.message||e)}
+ writing=false;if(pend){pend=false;push()}}
+function act(fn){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();fn();push()}
+
+// ---------- host controls ----------
+$('bRoll').onclick=()=>act(()=>play(1+Math.floor(Math.random()*6)));
+$('bManual').onclick=()=>$('numRow').hidden=!$('numRow').hidden;
+[1,2,3,4,5,6].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>act(()=>play(n));$('numRow').appendChild(b)});
+$('cardBox').onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!isHost)return;
+ act(()=>{const k=S.turn;
+  if(a==='reveal'){S.card.revealed=true;S.msg=`Answer revealed for Group ${k+1}.`}
+  if(a==='ok'){S.msg=`Well done, Group ${k+1}! Next team.`;nextTurn()}
+  if(a==='miss'){S.groups[k].pos=0;S.msg=`Group ${k+1} missed it and goes back to START.`;nextTurn()}
+  if(a==='redraw'&&S.card){draw(S.card.deck);S.msg=`Group ${k+1} draws another card.`}})};
+$('bFwd').onclick=()=>act(()=>{const k=S.turn;if(S.groups[k].done)return;stepTo(k,1);S.msg=`Teacher moved Group ${k+1} forward to ${nm(S.groups[k].pos)}.`});
+$('bBack').onclick=()=>act(()=>{const g=S.groups[S.turn];g.pos=(g.pos+N-1)%N;S.msg=`Teacher moved Group ${S.turn+1} back to ${nm(g.pos)}.`});
+$('bSkipT').onclick=()=>act(()=>{nextTurn();S.msg=`Group ${S.turn+1}'s turn.`});
+$('bUndo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());push()};
+$('bNew').onclick=()=>{let n=S.n;openDlg('New game',`<p style="margin-top:0">How many teams? All positions will reset.</p><div class="ng" id="ng">${[2,3,4,5,6,7,8].map(k=>`<button data-n="${k}" class="${k===n?'on':''}">${k}</button>`).join('')}</div><button class="b r" id="ngGo">Start new game</button>`);
+ $('ng').onclick=e=>{const v=e.target.dataset.n;if(!v)return;n=+v;[...$('ng').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===n))};
+ $('ngGo').onclick=()=>{act(()=>{S=fresh(n)});$('dlg').close()}};
+
+// ---------- square info / dialogs ----------
+const dlg=$('dlg');$('dX').onclick=()=>dlg.close();dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+function openDlg(t,h){$('dT').textContent=t;$('dB').innerHTML=h;dlg.showModal()}
+const glyph=s=>s[1].startsWith('img/')?`<img src="${s[1]}" alt="">`:esc(s[1]);
+function squareInfo(i){const k=SQ[i][2];let h='';
+ if(k.startsWith('c:')){const d=k.slice(2);h=`<p style="font-size:18px;margin-top:0"><strong>${DECK[d][0]}</strong> · ${CARDS[d].length} cards.</p><p>${esc(TASK[d]||'Answer the card.')}</p><p>Miss it? Go back to START.</p>`}
+ else if(k.startsWith('p:')){h=`<p style="font-size:18px;margin-top:0"><strong>Composer square</strong></p><p>Name one of this composer’s works, or guess who it is!</p><p>Miss it? Go back to START.</p>`}
+ else if(k.startsWith('a:')){const a=ACT[k.slice(2)];h=`<p style="font-size:18px;margin-top:0"><strong>${a[0]}</strong></p><p>${esc(a[2])}</p><p>Miss it? Go back to START.</p>`}
+ else{const s=SYMK[k];h=`<div class="sy" style="background:none;padding:0"><div class="gl">${glyph(s)}</div><div><strong>${esc(s[2])}</strong><span>${esc(s[3])}</span><em>${esc(s[4])}</em></div></div>`}
+ if(isHost)h+=`<button class="b n" id="mvHere" style="margin-top:14px">Move Group ${S.turn+1} here</button>`;
+ openDlg(nm(i),h);
+ if(isHost)$('mvHere').onclick=()=>{act(()=>{S.groups[S.turn].pos=i;if(i===CODA)S.groups[S.turn].coda=true;S.msg=`Teacher moved Group ${S.turn+1} to ${nm(i)}.`});dlg.close()}}
+$('bSyms').onclick=()=>openDlg('Music symbol guide',`<div class="sg">${SYM.map(s=>`<div class="sy"><div class="gl">${glyph(s)}</div><div><strong>${esc(s[2])}</strong><span>${esc(s[3])}</span><em>${esc(s[4])}</em></div></div>`).join('')}</div>`);
+const RULES=[['#2F8FB0','Start on the treble clef.','Every team begins on the START square.'],
+ ['#D48F22','The teacher rolls the die for each team.','Move forward that many squares, clockwise.'],
+ ['#E0403C','Do the task on your square.','Composer: name one of the works, or guess who it is. Cards: rhythm, interval, instrument or quiz. Actions: sing, accompany or conduct.'],
+ ['#3D2C8D','Missed it? Go back to START.','If your team can’t do the task correctly, the teacher sends you back to START.'],
+ ['#2E9A57','Music symbols work like they do in a score.','rit. halves and accel. doubles your dice until you pass a tempo. Fermata freezes you until every other team passes START. D.C. → START, D.S. → Segno, :| → |:, To Coda → Coda.'],
+ ['#E8902A','Coda, then Fine!','Land on or jump to the Coda first. After that, land on or pass Fine to finish. The first team to finish wins!']];
+$('bRules').onclick=()=>openDlg('How to play',`<ol class="rl">${RULES.map((r,k)=>`<li><span class="n" style="background:${r[0]}">${k+1}</span><div><strong>${esc(r[1])}</strong>${esc(r[2])}</div></li>`).join('')}</ol>`);
+
+render();
+
+// ---------- start / join ----------
+const P=new URLSearchParams(location.search);
+const studentURL=()=>location.origin+location.pathname+'?r='+room+'&k='+pkStr;
+function qrSVG(text){const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+$('bStart').onclick=async()=>{
+ try{const kp=await crypto.subtle.generateKey(ALG,true,['sign','verify']);
+  const pk=b64u.enc(await crypto.subtle.exportKey('raw',kp.publicKey)),sk=JSON.stringify(await crypto.subtle.exportKey('jwk',kp.privateKey));
+  const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';crypto.getRandomValues(new Uint8Array(6)).forEach(x=>r+=abc[x%abc.length]);
+  store.set('mmc-key-'+r,sk);location.href=location.pathname+'?r='+r+'&k='+pk+'&host=1'+'#sk='+b64u.enc(new TextEncoder().encode(sk))}
+ catch(e){$('startNote').textContent='This browser cannot start a game: '+(e?.message||e)}};
+async function boot(){
+ room=(P.get('r')||'').replace(/[^A-Z0-9]/gi,'').toUpperCase().slice(0,12);pkStr=(P.get('k')||'').replace(/[^A-Za-z0-9_-]/g,'');
+ if(!room||!pkStr){$('start').hidden=false;return}
+ $('game').hidden=false;
+ try{pubKey=await crypto.subtle.importKey('raw',b64u.dec(pkStr),ALG,false,['verify'])}catch(e){$('foot').textContent='This link is incomplete. Ask your teacher for the link again.';return}
+ // teacher key: from the link (#sk=) or this computer's storage
+ let sk=null;const h=location.hash.match(/sk=([A-Za-z0-9_-]+)/);
+ if(h){try{sk=new TextDecoder().decode(b64u.dec(h[1]));store.set('mmc-key-'+room,sk)}catch(e){}}
+ sk=sk||store.get('mmc-key-'+room);
+ if(sk){try{privKey=await crypto.subtle.importKey('jwk',JSON.parse(sk),ALG,false,['sign']);isHost=true}catch(e){privKey=null}}
+ if(h)history.replaceState(null,'',location.pathname+location.search);
+ if(isHost){const saved=store.get('mmc-state-'+room);if(saved){try{S=JSON.parse(saved);seqTop=S.seq||0}catch(e){}}}
+ document.querySelectorAll('.host').forEach(e=>e.hidden=!isHost);$('numRow').hidden=true;
+ $('role').textContent=isHost?'Teacher controls':'Watching live';
+ $('sbLab').textContent='TEAMS';
+ if(isHost){$('roomCode').textContent=room;$('joinUrl').textContent=studentURL();$('qr').innerHTML=qrSVG(studentURL());
+  const big=()=>openDlg('Scan to watch · Room '+room,`<div class="bigqr">${qrSVG(studentURL())}</div><p class="note" style="overflow-wrap:anywhere">${esc(studentURL())}</p>`);
+  $('qr').onclick=big;$('bBigQR').onclick=big;
+  $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(studentURL());$('bCopy').textContent='Copied!'}catch(e){$('bCopy').textContent='Copy failed'}setTimeout(()=>$('bCopy').textContent='Copy student link',1500)};
+  $('bTeach').onclick=()=>{const tl=location.origin+location.pathname+'?r='+room+'&k='+pkStr+'&host=1#sk='+b64u.enc(new TextEncoder().encode(store.get('mmc-key-'+room)||''));
+   openDlg('Teacher link','<p style="margin-top:0">Open this link on another computer to control this same game. <strong>Keep it private</strong>: anyone with it can control the game.</p><p class="note" style="overflow-wrap:anywhere">'+esc(tl)+'</p><button class="b n" id="bTL">Copy teacher link</button>');
+   $('bTL').onclick=async()=>{try{await navigator.clipboard.writeText(tl);$('bTL').textContent='Copied!'}catch(e){$('bTL').textContent='Copy failed'}}}}
+ else if(P.get('host')){$('foot').textContent='This computer has no teacher key for this game, so you are watching. Open the teacher link to control it.'}
+ render();
+ if(!window.mqtt){$('live').textContent='● offline';return}
+ client=mqtt.connect(BROKER,{clientId:'mmc_'+Math.random().toString(16).slice(2,10),reconnectPeriod:2000,connectTimeout:10000,clean:true});
+ client.on('connect',()=>{$('live').className='live';$('live').textContent='● LIVE';client.subscribe(TOPIC(room),{qos:1});if(isHost)setTimeout(()=>{if(!writing)push()},1500)});
+ client.on('reconnect',()=>{$('live').className='live off';$('live').textContent='● reconnecting'});
+ client.on('offline',()=>{$('live').className='live off';$('live').textContent='● offline'});
+ client.on('message',async(t,buf)=>{try{const m=JSON.parse(buf.toString());
+  const ok=await crypto.subtle.verify(SIG,pubKey,b64u.dec(m.sig),new TextEncoder().encode(m.s));if(!ok)return;
+  const d=JSON.parse(m.s);if(!d||!Array.isArray(d.groups))return;
+  if(isHost){if(d.seq>seqTop&&!writing&&!pend){S=d;seqTop=d.seq;render()}return}
+  if(d.seq>=S.seq){S=d;render()}}catch(e){}});
+ setTimeout(()=>{if(!isHost&&S.seq===0)$('msg').textContent='Waiting for the teacher to start the game…'},4000);
+}
+boot();
+}
+</script>
+</body>
+</html>
